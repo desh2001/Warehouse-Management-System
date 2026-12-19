@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { env } from "./config/env";
 import authRoutes from "./modules/auth/auth.routes";
+import warehouseRoutes from "./modules/warehouses/warehouse.routes";
 
 export const app = express();
 
@@ -15,3 +16,4 @@ app.get("/health", (_req, res) => {
 });
 
 app.use(`${env.API_PREFIX}/auth`, authRoutes);
+app.use(`${env.API_PREFIX}/warehouses`, warehouseRoutes);
