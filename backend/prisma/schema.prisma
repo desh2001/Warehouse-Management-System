@@ -94,6 +94,7 @@ model User {
   name         String
   username     String     @unique
   passwordHash String
+  tokenVersion Int        @default(0)
   status       UserStatus @default(ACTIVE)
 
   roles        UserRole[]

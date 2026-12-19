@@ -49,6 +49,8 @@ export async function authenticate(
 
     req.user = {
       id: user.id,
+      username: user.username,
+      name: user.name,
       roles: user.roles.map((r) => r.role.name),
       permissions: [
         ...new Set(
