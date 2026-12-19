@@ -10,7 +10,9 @@ const envSchema = z.object({
 
   PORT: z.coerce.number().int().positive().default(5000),
 
-  API_PREFIX: z.string().default("/api/v1")
+  API_PREFIX: z.string().default("/api/v1"),
+
+  JWT_SECRET: z.string().min(1).default("dev_jwt_secret_change_in_production")
 });
 
 const parsed = envSchema.safeParse(process.env);

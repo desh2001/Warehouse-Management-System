@@ -92,7 +92,7 @@ enum ContainerStatus {
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   name         String
-  email        String     @unique
+  username     String     @unique
   passwordHash String
   status       UserStatus @default(ACTIVE)
 
