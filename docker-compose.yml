@@ -1,0 +1,56 @@
+services:
+  wms-db:
+    image: postgres:16-alpine
+    container_name: wms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${WMS_DB_USER:-wms_user}
+      POSTGRES_PASSWORD: ${WMS_DB_PASSWORD:-wms_password}
+      POSTGRES_DB: ${WMS_DB_NAME:-wms_db}
+    ports:
+      - "${WMS_DB_PORT:-5432}:5432"
+    volumes:
+      - wms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${WMS_DB_USER:-wms_user} -d ${WMS_DB_NAME:-wms_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: wms-backend
+    restart: unless-stopped
+    depends_on:
+      wms-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: ${BACKEND_PORT:-4000}
+      DATABASE_URL: postgresql://${WMS_DB_USER:-wms_user}:${WMS_DB_PASSWORD:-wms_password}@wms-db:5432/${WMS_DB_NAME:-wms_db}?schema=public
+      # Existing ERP Database (Read-Only Connection)
+      ERP_DB_HOST: ${ERP_DB_HOST:-host.docker.internal}
+      ERP_DB_PORT: ${ERP_DB_PORT:-1433}
+      ERP_DB_NAME: ${ERP_DB_NAME:-erp_db}
+      ERP_DB_USER: ${ERP_DB_USER:-erp_readonly}
+      ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:-}
+    ports:
+      - "${BACKEND_PORT:-4000}:4000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: wms-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+
+volumes:
+  wms_pgdata:
