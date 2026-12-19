@@ -1,0 +1,467 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum StorageType {
+  PALLET
+  BOX
+  GENERAL
+  MIXED
+  CUSTOM
+}
+
+enum CapacityUnit {
+  COUNT
+  WEIGHT
+  VOLUME
+}
+
+enum StorageStatus {
+  RECEIVED
+  IN_STORAGE
+  RESERVED
+  PICKED
+  DISPATCHED
+  DAMAGED
+  BLOCKED
+}
+
+enum MovementType {
+  RECEIVED
+  ASSIGNED
+  RELOCATED
+  PICKED
+  DISPATCHED
+  ADJUSTED
+}
+
+enum AssignmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  LOCKED
+}
+
+enum SyncStatus {
+  SUCCESS
+  FAILED
+  IN_PROGRESS
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  ASSIGN
+  RELOCATE
+  DISPATCH
+  PICK
+  SYNC
+}
+
+enum ContainerStatus {
+  OPEN
+  IN_PROGRESS
+  READY
+  DISPATCHED
+  CLOSED
+}
+
+// ============================================
+// AUTHENTICATION AND RBAC
+// ============================================
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String
+  email        String     @unique
+  passwordHash String
+  status       UserStatus @default(ACTIVE)
+
+  roles        UserRole[]
+  assignments  AssignmentLog[]
+  movements    SlotMovement[]
+  auditLogs    AuditLog[]
+
+  createdAt    DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(6)
+
+  @@index([status])
+  @@map("users")
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique
+  description String?
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique
+  description String?
+
+  roles       RolePermission[]
+
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId String @db.Uuid
+  roleId String @db.Uuid
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+// ============================================
+// WAREHOUSE MANAGEMENT
+// ============================================
+
+model Warehouse {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  description String?
+  address     String?
+  isActive    Boolean  @default(true)
+
+  zones       Zone[]
+
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([isActive])
+  @@map("warehouses")
+}
+
+model Zone {
+  id          String   @id @default(uuid()) @db.Uuid
+  warehouseId String   @db.Uuid
+
+  code        String
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  slots       Slot[]
+
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@unique([warehouseId, code])
+  @@index([warehouseId])
+  @@index([isActive])
+  @@map("zones")
+}
+
+// ============================================
+// SLOT MANAGEMENT
+// ============================================
+
+model Slot {
+  id          String      @id @default(uuid()) @db.Uuid
+  zoneId      String      @db.Uuid
+
+  code        String
+  name        String?
+  description String?
+
+  storageType StorageType @default(GENERAL)
+
+  isActive    Boolean     @default(true)
+  isBlocked   Boolean     @default(false)
+
+  zone          Zone               @relation(fields: [zoneId], references: [id])
+  capacityRules SlotCapacityRule[]
+  contents      SlotContent[]
+  movements     SlotMovement[]     @relation("MovementToSlot")
+  outgoingMoves SlotMovement[]     @relation("MovementFromSlot")
+  assignments   AssignmentLog[]
+
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@unique([zoneId, code])
+  @@index([zoneId])
+  @@index([storageType])
+  @@index([isActive, isBlocked])
+  @@map("slots")
+}
+
+// ============================================
+// FLEXIBLE SLOT CAPACITY
+// ============================================
+
+model SlotCapacityRule {
+  id        String       @id @default(uuid()) @db.Uuid
+  slotId    String       @db.Uuid
+
+  unit      CapacityUnit
+  maxValue  Decimal      @db.Decimal(14, 3)
+
+  slot      Slot         @relation(fields: [slotId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@unique([slotId, unit])
+  @@index([slotId])
+  @@map("slot_capacity_rules")
+}
+
+// ============================================
+// CONTAINER MANAGEMENT
+// ============================================
+
+model Container {
+  id            String          @id @default(uuid()) @db.Uuid
+  containerNo   String          @unique
+
+  erpContainerId String?
+  status        ContainerStatus @default(OPEN)
+
+  description   String?
+
+  storageUnits  StorageUnit[]
+
+  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @db.Timestamptz(6)
+
+  @@index([status])
+  @@map("containers")
+}
+
+// ============================================
+// STORAGE UNITS
+// WMS references ERP pallet/item records.
+// WMS does not create ERP master records.
+// ============================================
+
+model StorageUnit {
+  id              String        @id @default(uuid()) @db.Uuid
+
+  // WMS operational reference
+  externalRef     String        @unique
+
+  storageType     StorageType
+  description     String?
+
+  // ERP references
+  erpPalletId     String?
+  erpItemId       String?
+  erpOrderRef     String?
+  customerRef     String?
+
+  // Container relationship
+  containerId     String?       @db.Uuid
+  container       Container?    @relation(fields: [containerId], references: [id])
+
+  // Capacity measurements
+  quantity        Decimal       @default(1) @db.Decimal(14, 3)
+  weight          Decimal?      @db.Decimal(14, 3)
+  volume          Decimal?      @db.Decimal(14, 3)
+
+  status          StorageStatus @default(RECEIVED)
+
+  contents        SlotContent[]
+  movements       SlotMovement[]
+  assignments     AssignmentLog[]
+
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@index([erpPalletId])
+  @@index([erpItemId])
+  @@index([erpOrderRef])
+  @@index([customerRef])
+  @@index([containerId])
+  @@index([status])
+  @@map("storage_units")
+}
+
+// ============================================
+// CURRENT AND HISTORICAL SLOT CONTENTS
+// ============================================
+
+model SlotContent {
+  id            String      @id @default(uuid()) @db.Uuid
+
+  slotId        String      @db.Uuid
+  storageUnitId String      @db.Uuid
+
+  quantity      Decimal     @default(1) @db.Decimal(14, 3)
+
+  assignedAt    DateTime    @default(now()) @db.Timestamptz(6)
+  releasedAt    DateTime?   @db.Timestamptz(6)
+
+  slot          Slot        @relation(fields: [slotId], references: [id])
+  storageUnit   StorageUnit @relation(fields: [storageUnitId], references: [id])
+
+  @@index([slotId, releasedAt])
+  @@index([storageUnitId, releasedAt])
+  @@index([assignedAt])
+  @@map("slot_contents")
+}
+
+// ============================================
+// SLOT ASSIGNMENTS AND RECOMMENDATIONS
+// ============================================
+
+model AssignmentLog {
+  id            String           @id @default(uuid()) @db.Uuid
+
+  storageUnitId String           @db.Uuid
+  slotId        String           @db.Uuid
+  userId        String?          @db.Uuid
+
+  status        AssignmentStatus @default(PENDING)
+
+  score         Decimal?         @db.Decimal(8, 3)
+  reason        String?
+  notes         String?
+
+  assignedAt    DateTime         @default(now()) @db.Timestamptz(6)
+  confirmedAt   DateTime?        @db.Timestamptz(6)
+  cancelledAt   DateTime?        @db.Timestamptz(6)
+
+  storageUnit   StorageUnit      @relation(fields: [storageUnitId], references: [id])
+  slot          Slot             @relation(fields: [slotId], references: [id])
+  user          User?            @relation(fields: [userId], references: [id])
+
+  @@index([storageUnitId])
+  @@index([slotId])
+  @@index([userId])
+  @@index([status])
+  @@map("assignment_logs")
+}
+
+// ============================================
+// MOVEMENT HISTORY
+// ============================================
+
+model SlotMovement {
+  id            String       @id @default(uuid()) @db.Uuid
+
+  storageUnitId String       @db.Uuid
+  fromSlotId    String?      @db.Uuid
+  toSlotId      String?      @db.Uuid
+  userId        String?      @db.Uuid
+
+  movementType  MovementType
+
+  reference     String?
+  notes         String?
+
+  movedAt       DateTime     @default(now()) @db.Timestamptz(6)
+
+  storageUnit   StorageUnit  @relation(fields: [storageUnitId], references: [id])
+  fromSlot      Slot?        @relation("MovementFromSlot", fields: [fromSlotId], references: [id])
+  toSlot        Slot?        @relation("MovementToSlot", fields: [toSlotId], references: [id])
+  user          User?        @relation(fields: [userId], references: [id])
+
+  @@index([storageUnitId, movedAt])
+  @@index([fromSlotId])
+  @@index([toSlotId])
+  @@index([userId])
+  @@index([movementType])
+  @@map("slot_movements")
+}
+
+// ============================================
+// ERP INTEGRATION LOGS
+// ============================================
+
+model ErpSyncLog {
+  id          String     @id @default(uuid()) @db.Uuid
+
+  operation   String
+  entityType  String
+  reference   String?
+
+  status      SyncStatus @default(IN_PROGRESS)
+
+  requestData Json?
+  responseData Json?
+  errorMessage String?
+
+  startedAt   DateTime   @default(now()) @db.Timestamptz(6)
+  completedAt DateTime?  @db.Timestamptz(6)
+
+  @@index([status])
+  @@index([entityType, reference])
+  @@index([startedAt])
+  @@map("erp_sync_logs")
+}
+
+// ============================================
+// AUDIT HISTORY
+// ============================================
+
+model AuditLog {
+  id          String      @id @default(uuid()) @db.Uuid
+
+  userId      String?     @db.Uuid
+
+  action      AuditAction
+  entityType  String
+  entityId    String?
+
+  oldData     Json?
+  newData     Json?
+
+  ipAddress   String?
+  description String?
+
+  createdAt   DateTime    @default(now()) @db.Timestamptz(6)
+
+  user        User?       @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
