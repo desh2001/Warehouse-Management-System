@@ -5,6 +5,7 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "../../config/database";
+import { writeAuditLog } from "../../shared/audit/audit-logger";
 import { AppError } from "../../shared/errors/app-error";
 
 import {
@@ -335,6 +336,19 @@ export const assignmentService = {
           notes: data.notes
         }
       });
+
+      await writeAuditLog({
+        userId,
+        action: "ASSIGN",
+        entityType: "STORAGE_UNIT",
+        entityId: storage.id,
+        description: `Pallet ${storage.externalRef} assigned to slot ${slot.code}`,
+        newValues: {
+          slotId: slot.id,
+          slotCode: slot.code,
+          status: "IN_STORAGE"
+        }
+      }, tx);
 
       // Save movement history
       await tx.slotMovement.create({

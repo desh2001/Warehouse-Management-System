@@ -1,4 +1,5 @@
 import { prisma } from "../../config/database";
+import { writeAuditLog } from "../../shared/audit/audit-logger";
 import { comparePassword } from "../../utils/password.util";
 import { generateAccessToken } from "../../utils/jwt.util";
 
@@ -56,6 +57,14 @@ export class AuthService {
       user.id,
       user.tokenVersion
     );
+
+    await writeAuditLog({
+      userId: user.id,
+      action: "LOGIN",
+      entityType: "USER",
+      entityId: user.id,
+      description: "User logged in successfully"
+    });
 
     return {
       accessToken,
@@ -124,6 +133,14 @@ export class AuthService {
           increment: 1
         }
       }
+    });
+
+    await writeAuditLog({
+      userId,
+      action: "LOGOUT",
+      entityType: "USER",
+      entityId: userId,
+      description: "User logged out successfully"
     });
 
     return {

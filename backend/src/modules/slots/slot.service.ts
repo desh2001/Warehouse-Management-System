@@ -1,4 +1,5 @@
 import { prisma } from "../../config/database";
+import { writeAuditLog } from "../../shared/audit/audit-logger";
 import { capacityService } from "./capacity.service";
 import { AppError } from "../../shared/errors/app-error";
 
@@ -216,7 +217,8 @@ export const slotService = {
   // CONFIGURE CAPACITY
   async configureCapacity(
     id: string,
-    data: ConfigureCapacityInput
+    data: ConfigureCapacityInput,
+    userId?: string
   ) {
     return prisma.$transaction(async (tx) => {
       const slot = await tx.slot.findUnique({
@@ -260,6 +262,11 @@ export const slotService = {
         }
       }
 
+      const oldRules = await tx.slotCapacityRule.findMany({
+        where: { slotId: id },
+        orderBy: { unit: "asc" }
+      });
+
       // Replace the existing capacity rules.
       await tx.slotCapacityRule.deleteMany({
         where: { slotId: id }
@@ -275,15 +282,37 @@ export const slotService = {
         });
       }
 
-      return tx.slotCapacityRule.findMany({
+      const newRules = await tx.slotCapacityRule.findMany({
         where: { slotId: id },
         orderBy: { unit: "asc" }
       });
+
+      await writeAuditLog({
+        userId,
+        action: "CAPACITY_CHANGE",
+        entityType: "SLOT",
+        entityId: id,
+        description: "Slot capacity rules updated",
+        oldValues: {
+          capacityRules: oldRules.map((rule) => ({
+            unit: rule.unit,
+            maxValue: Number(rule.maxValue)
+          }))
+        },
+        newValues: {
+          capacityRules: newRules.map((rule) => ({
+            unit: rule.unit,
+            maxValue: Number(rule.maxValue)
+          }))
+        }
+      }, tx);
+
+      return newRules;
     });
   },
 
   // BLOCK SLOT
-  async block(id: string) {
+  async block(id: string, userId?: string) {
     const slot = await prisma.slot.findUnique({
       where: { id }
     });
@@ -296,14 +325,28 @@ export const slotService = {
       throw new AppError(409, "Slot is already blocked");
     }
 
-    return prisma.slot.update({
-      where: { id },
-      data: { isBlocked: true }
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.slot.update({
+        where: { id },
+        data: { isBlocked: true }
+      });
+
+      await writeAuditLog({
+        userId,
+        action: "SLOT_BLOCK",
+        entityType: "SLOT",
+        entityId: id,
+        description: "Slot blocked",
+        oldValues: { isBlocked: false },
+        newValues: { isBlocked: true }
+      }, tx);
+
+      return updated;
     });
   },
 
   // UNBLOCK SLOT
-  async unblock(id: string) {
+  async unblock(id: string, userId?: string) {
     const slot = await prisma.slot.findUnique({
       where: { id }
     });
@@ -316,9 +359,23 @@ export const slotService = {
       throw new AppError(409, "Slot is not blocked");
     }
 
-    return prisma.slot.update({
-      where: { id },
-      data: { isBlocked: false }
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.slot.update({
+        where: { id },
+        data: { isBlocked: false }
+      });
+
+      await writeAuditLog({
+        userId,
+        action: "SLOT_UNBLOCK",
+        entityType: "SLOT",
+        entityId: id,
+        description: "Slot unblocked",
+        oldValues: { isBlocked: true },
+        newValues: { isBlocked: false }
+      }, tx);
+
+      return updated;
     });
   },
 

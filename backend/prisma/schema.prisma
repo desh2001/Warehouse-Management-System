@@ -89,6 +89,11 @@ enum AuditAction {
   DISPATCH
   PICK
   SYNC
+  ACTIVATE
+  DEACTIVATE
+  CAPACITY_CHANGE
+  SLOT_BLOCK
+  SLOT_UNBLOCK
 }
 
 enum ContainerStatus {

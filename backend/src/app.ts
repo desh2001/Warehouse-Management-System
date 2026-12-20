@@ -19,6 +19,7 @@ import { trackingRoutes } from "./modules/tracking/tracking.routes";
 import { pickingRoutes } from "./modules/picking/picking.routes";
 import { dashboardRoutes } from "./modules/dashboard/dashboard.routes";
 import { reportRoutes } from "./modules/reports/report.routes";
+import { auditRoutes } from "./modules/audit/audit.routes";
 
 export const app = express();
 
@@ -77,4 +78,9 @@ app.use(
 app.use(
   `${env.API_PREFIX}/reports`,
   reportRoutes
+);
+
+app.use(
+  `${env.API_PREFIX}/audit-logs`,
+  auditRoutes
 );

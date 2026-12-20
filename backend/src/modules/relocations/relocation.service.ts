@@ -5,6 +5,7 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "../../config/database";
+import { writeAuditLog } from "../../shared/audit/audit-logger";
 import { AppError } from "../../shared/errors/app-error";
 
 import {
@@ -228,6 +229,23 @@ export const relocationService = {
           }`
         }
       });
+
+      await writeAuditLog({
+        userId,
+        action: "RELOCATE",
+        entityType: "STORAGE_UNIT",
+        entityId: currentContent.storageUnitId,
+        description: `Pallet relocated from ${currentContent.slot.code} to ${destinationSlot.code}`,
+        oldValues: {
+          slotId: currentContent.slot.id,
+          slotCode: currentContent.slot.code
+        },
+        newValues: {
+          slotId: destinationSlot.id,
+          slotCode: destinationSlot.code,
+          reason: data.reason
+        }
+      }, tx);
 
       return {
         message: "Storage unit relocated successfully",
