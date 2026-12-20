@@ -1,4 +1,5 @@
 import { prisma } from "../../config/database";
+import { capacityService } from "./capacity.service";
 import { AppError } from "../../shared/errors/app-error";
 
 import {
@@ -356,38 +357,14 @@ export const slotService = {
       throw new AppError(404, "Slot not found");
     }
 
-    const capacity = slot.capacityRules.map((rule) => {
-      const maxValue = Number(rule.maxValue);
-
-      const used = slot.contents.reduce((total, content) => {
-        const quantity = Number(content.quantity);
-
-        if (rule.unit === "COUNT") {
-          return total + quantity;
-        }
-
-        if (rule.unit === "WEIGHT") {
-          return total +
-            Number(content.storageUnit.weight ?? 0) * quantity;
-        }
-
-        return total +
-          Number(content.storageUnit.volume ?? 0) * quantity;
-      }, 0);
-
-      const available = Math.max(0, maxValue - used);
-
-      return {
-        unit: rule.unit,
-        capacity: maxValue,
-        used,
-        available,
-        utilizationPercentage:
-          maxValue > 0
-            ? Number(((used / maxValue) * 100).toFixed(2))
-            : 0
-      };
-    });
+    const capacityStatuses = await capacityService.getCapacityStatus(id);
+    const capacity = capacityStatuses.map((status) => ({
+      unit: status.unit,
+      capacity: status.maximum,
+      used: status.used,
+      available: status.available,
+      utilizationPercentage: status.utilizationPercentage
+    }));
 
     const isOccupied = slot.contents.length > 0;
 
