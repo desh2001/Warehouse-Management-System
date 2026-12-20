@@ -8,6 +8,10 @@ import {
   warehouseZoneRoutes,
   zoneRoutes
 } from "./modules/zones/zone.routes";
+import {
+  zoneSlotRoutes,
+  slotRoutes
+} from "./modules/slots/slot.routes";
 
 export const app = express();
 
@@ -26,3 +30,12 @@ app.use(
   warehouseZoneRoutes
 );
 app.use(`${env.API_PREFIX}/zones`, zoneRoutes);
+app.use(
+  `${env.API_PREFIX}/zones/:zoneId/slots`,
+  zoneSlotRoutes
+);
+
+app.use(
+  `${env.API_PREFIX}/slots`,
+  slotRoutes
+);
