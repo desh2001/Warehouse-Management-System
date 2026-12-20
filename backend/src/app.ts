@@ -13,7 +13,7 @@ import {
   slotRoutes
 } from "./modules/slots/slot.routes";
 import { storageRoutes } from "./modules/storage/storage.routes";
-
+import { assignmentRoutes } from "./modules/assignments/assignment.routes";
 
 
 export const app = express();
@@ -44,3 +44,8 @@ app.use(
 );
 
 app.use(`${env.API_PREFIX}/storage`, storageRoutes);
+
+app.use(
+  `${env.API_PREFIX}/assignments`,
+  assignmentRoutes
+);

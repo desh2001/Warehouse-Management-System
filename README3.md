@@ -405,6 +405,7 @@ Only after confirmed dispatch should the corresponding storage occupancy be rele
 - Validate storage compatibility.
 - Record relocation reasons.
 - Maintain movement history.
+-Add can also movebettween slots
 
 ### 7.9 Pallet and Item Tracking
 
