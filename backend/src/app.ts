@@ -17,7 +17,8 @@ import { assignmentRoutes } from "./modules/assignments/assignment.routes";
 import { relocationRoutes } from "./modules/relocations/relocation.routes";
 import { trackingRoutes } from "./modules/tracking/tracking.routes";
 import { pickingRoutes } from "./modules/picking/picking.routes";
-
+import { dashboardRoutes } from "./modules/dashboard/dashboard.routes";
+import { reportRoutes } from "./modules/reports/report.routes";
 
 export const app = express();
 
@@ -66,4 +67,14 @@ app.use(
 app.use(
   `${env.API_PREFIX}/picking`,
   pickingRoutes
+);
+
+app.use(
+  `${env.API_PREFIX}/dashboard`,
+  dashboardRoutes
+);
+
+app.use(
+  `${env.API_PREFIX}/reports`,
+  reportRoutes
 );
