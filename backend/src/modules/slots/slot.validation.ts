@@ -29,6 +29,10 @@ export const updateSlotSchema = z.object({
     "CUSTOM"
   ]).optional(),
 
+  allowedStorageTypes: z.array(
+  z.enum(["PALLET", "BOX", "GENERAL", "MIXED", "CUSTOM"])
+).optional(),
+
   isActive: z.boolean().optional()
 }).refine(
   (data) => Object.keys(data).length > 0,

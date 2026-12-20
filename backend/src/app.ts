@@ -12,6 +12,9 @@ import {
   zoneSlotRoutes,
   slotRoutes
 } from "./modules/slots/slot.routes";
+import { storageRoutes } from "./modules/storage/storage.routes";
+
+
 
 export const app = express();
 
@@ -39,3 +42,5 @@ app.use(
   `${env.API_PREFIX}/slots`,
   slotRoutes
 );
+
+app.use(`${env.API_PREFIX}/storage`, storageRoutes);
