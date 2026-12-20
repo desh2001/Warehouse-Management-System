@@ -20,6 +20,20 @@ enum StorageType {
   CUSTOM
 }
 
+enum PickingStatus {
+  DRAFT
+  IN_PROGRESS
+  PICKED
+  DISPATCH_PENDING
+  DISPATCHED
+  CANCELLED
+}
+
+enum PickingItemStatus {
+  PENDING
+  PICKED
+  CANCELLED
+}
 enum CapacityUnit {
   COUNT
   WEIGHT
@@ -101,6 +115,7 @@ model User {
   assignments  AssignmentLog[]
   movements    SlotMovement[]
   auditLogs    AuditLog[]
+  pickingTasks PickingTask[]
 
   createdAt    DateTime   @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime   @updatedAt @db.Timestamptz(6)
@@ -120,6 +135,50 @@ model Role {
   createdAt   DateTime         @default(now()) @db.Timestamptz(6)
 
   @@map("roles")
+}
+model PickingTask {
+  id          String        @id @default(uuid()) @db.Uuid
+  pickingCode String        @unique
+  containerId String        @db.Uuid
+  status      PickingStatus @default(DRAFT)
+  createdBy   String        @db.Uuid
+  completedAt DateTime?     @db.Timestamptz(6)
+  dispatchedAt DateTime?    @db.Timestamptz(6)
+  erpReference String?
+  erpStatus   String?
+  erpResponse Json?
+  items       PickingItem[]
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(6)
+
+  container Container @relation(fields: [containerId], references: [id])
+  user      User      @relation(fields: [createdBy], references: [id])
+
+  @@index([containerId])
+  @@index([status])
+}
+
+model PickingItem {
+  id               String            @id @default(uuid()) @db.Uuid
+  pickingTaskId    String            @db.Uuid
+  storageUnitId    String            @db.Uuid
+  sourceSlotId     String            @db.Uuid
+  palletCode       String
+  requestedQuantity Decimal          @db.Decimal(12, 3)
+  pickedQuantity   Decimal            @default(0) @db.Decimal(12, 3)
+  status           PickingItemStatus  @default(PENDING)
+  pickedAt         DateTime?          @db.Timestamptz(6)
+  notes            String?
+  createdAt        DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime           @updatedAt @db.Timestamptz(6)
+
+  pickingTask PickingTask @relation(fields: [pickingTaskId], references: [id], onDelete: Cascade)
+  storageUnit StorageUnit @relation(fields: [storageUnitId], references: [id])
+  sourceSlot  Slot        @relation(fields: [sourceSlotId], references: [id])
+
+  @@unique([pickingTaskId, storageUnitId])
+  @@index([storageUnitId])
+  @@index([status])
 }
 
 model Permission {
@@ -221,6 +280,7 @@ model Slot {
   movements     SlotMovement[]     @relation("MovementToSlot")
   outgoingMoves SlotMovement[]     @relation("MovementFromSlot")
   assignments   AssignmentLog[]
+  pickingItems  PickingItem[]
 
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @db.Timestamptz(6)
@@ -267,6 +327,7 @@ model Container {
   description   String?
 
   storageUnits  StorageUnit[]
+  pickingTasks  PickingTask[]
 
   createdAt     DateTime        @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime        @updatedAt @db.Timestamptz(6)
@@ -310,6 +371,7 @@ model StorageUnit {
   contents        SlotContent[]
   movements       SlotMovement[]
   assignments     AssignmentLog[]
+  pickingItems    PickingItem[]
 
   createdAt       DateTime      @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
