@@ -15,6 +15,7 @@ import {
 import { storageRoutes } from "./modules/storage/storage.routes";
 import { assignmentRoutes } from "./modules/assignments/assignment.routes";
 import { relocationRoutes } from "./modules/relocations/relocation.routes";
+import { trackingRoutes } from "./modules/tracking/tracking.routes";
 
 
 export const app = express();
@@ -54,4 +55,9 @@ app.use(
 app.use(
   `${env.API_PREFIX}/relocations`,
   relocationRoutes
+);
+
+app.use(
+  `${env.API_PREFIX}/tracking`,
+  trackingRoutes
 );
