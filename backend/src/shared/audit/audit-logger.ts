@@ -1,4 +1,4 @@
-import { Prisma, AuditAction } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { CreateAuditLogInput } from "../../modules/audit/audit.types";
 
@@ -15,10 +15,9 @@ export async function writeAuditLog(
       entityType: input.entityType,
       entityId: input.entityId ?? null,
       description: input.description,
-      oldValues: input.oldValues ?? Prisma.JsonNull,
-      newValues: input.newValues ?? Prisma.JsonNull,
-      ipAddress: input.ipAddress ?? null,
-      userAgent: input.userAgent ?? null
+      oldData: input.oldValues ?? Prisma.JsonNull,
+      newData: input.newValues ?? Prisma.JsonNull,
+      ipAddress: input.ipAddress ?? null
     }
   });
 }

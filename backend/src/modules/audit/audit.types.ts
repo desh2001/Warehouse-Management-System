@@ -9,7 +9,6 @@ export interface CreateAuditLogInput {
   oldValues?: Prisma.InputJsonValue | null;
   newValues?: Prisma.InputJsonValue | null;
   ipAddress?: string | null;
-  userAgent?: string | null;
 }
 
 export interface AuditLogQuery {
