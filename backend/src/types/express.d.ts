@@ -7,6 +7,7 @@ declare global {
         name: string;
         roles: string[];
         permissions: string[];
+        warehouseIds: string[];
       };
     }
   }

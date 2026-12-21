@@ -23,6 +23,9 @@ export async function authenticate(
     const user = await prisma.user.findUnique({
       where: { id: payload.sub },
       include: {
+        warehouses: {
+          select: { warehouseId: true }
+        },
         roles: {
           include: {
             role: {
@@ -58,7 +61,8 @@ export async function authenticate(
             r.role.permissions.map((p) => p.permission.name)
           )
         )
-      ]
+      ],
+      warehouseIds: user.warehouses.map((w) => w.warehouseId)
     };
 
     next();
