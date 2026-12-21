@@ -7,17 +7,25 @@ interface Role {
   description?: string;
 }
 
+interface WarehouseOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
 interface User {
   id: string;
   name: string;
   username: string;
   status: string;
   roles: { role: Role }[] | string[];
+  warehouses?: { warehouse: WarehouseOption }[];
 }
 
 export function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
+  const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,16 +39,20 @@ export function UsersPage() {
     setLoading(true);
     setError(null);
     try {
-      const [usersRes, rolesRes] = await Promise.all([
+      const [usersRes, rolesRes, warehousesRes] = await Promise.all([
         api<User[] | { items?: User[] }>("/users"),
-        api<Role[] | { items?: Role[] }>("/roles")
+        api<Role[] | { items?: Role[] }>("/roles"),
+        api<WarehouseOption[] | { items?: WarehouseOption[] }>("/warehouses")
       ]);
       const usersData = usersRes.data;
       const rolesData = rolesRes.data;
+      const warehousesData = warehousesRes.data;
       const usersList = Array.isArray(usersData) ? usersData : (usersData?.items ?? []);
       const rolesList = Array.isArray(rolesData) ? rolesData : (rolesData?.items ?? []);
+      const warehousesList = Array.isArray(warehousesData) ? warehousesData : (warehousesData?.items ?? []);
       setUsers(usersList);
       setRoles(rolesList);
+      setWarehouses(warehousesList);
       if (rolesList.length > 0 && !selectedRoleId) {
         setSelectedRoleId(rolesList[0].id);
       }
@@ -74,6 +86,18 @@ export function UsersPage() {
       setError(err instanceof Error ? err.message : "Failed to create user");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleAssignWarehouse(userId: string, warehouseId: string) {
+    setError(null);
+    try {
+      await api(`/users/${userId}/warehouses`, "PUT", {
+        warehouseIds: warehouseId ? [warehouseId] : []
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to assign warehouse");
     }
   }
 
@@ -179,18 +203,36 @@ export function UsersPage() {
               <th style={{ padding: "0.5rem" }}>Name</th>
               <th style={{ padding: "0.5rem" }}>Username</th>
               <th style={{ padding: "0.5rem" }}>Roles</th>
+              <th style={{ padding: "0.5rem" }}>Assigned Warehouse</th>
               <th style={{ padding: "0.5rem" }}>Status</th>
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => (
+            {users.map((user) => {
+              const currentWarehouseId = user.warehouses?.[0]?.warehouse?.id ?? "";
+              return (
               <tr key={user.id} style={{ borderBottom: "1px solid #f3f4f6" }}>
                 <td style={{ padding: "0.5rem" }}>{user.name}</td>
                 <td style={{ padding: "0.5rem" }}>{user.username}</td>
                 <td style={{ padding: "0.5rem" }}>{formatRoles(user.roles)}</td>
+                <td style={{ padding: "0.5rem" }}>
+                  <select
+                    value={currentWarehouseId}
+                    onChange={(e) => handleAssignWarehouse(user.id, e.target.value)}
+                    style={{ padding: "0.35rem", border: "1px solid #d1d5db", borderRadius: "4px" }}
+                  >
+                    <option value="">-- All / Unassigned --</option>
+                    {warehouses.map((wh) => (
+                      <option key={wh.id} value={wh.id}>
+                        {wh.code} - {wh.name}
+                      </option>
+                    ))}
+                  </select>
+                </td>
                 <td style={{ padding: "0.5rem" }}>{user.status}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       )}

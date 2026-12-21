@@ -31,6 +31,13 @@ userRoutes.get("/", requirePermission("user.read"), async (_req, res, next) => {
               select: { id: true, name: true }
             }
           }
+        },
+        warehouses: {
+          include: {
+            warehouse: {
+              select: { id: true, code: true, name: true }
+            }
+          }
         }
       }
     });
@@ -89,6 +96,46 @@ userRoutes.post("/", requirePermission("user.create"), async (req, res, next) =>
       success: true,
       message: "User created successfully",
       data: user
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const assignWarehousesSchema = z.object({
+  warehouseIds: z.array(z.string().uuid())
+});
+
+userRoutes.put("/:id/warehouses", requirePermission("user.update"), async (req, res, next) => {
+  try {
+    const userId = req.params.id as string;
+    const parsed = assignWarehousesSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ success: false, message: "Invalid warehouseIds" });
+      return;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.userWarehouse.deleteMany({ where: { userId } });
+      if (parsed.data.warehouseIds.length > 0) {
+        await tx.userWarehouse.createMany({
+          data: parsed.data.warehouseIds.map((warehouseId) => ({
+            userId,
+            warehouseId
+          }))
+        });
+      }
+    });
+
+    const updated = await prisma.userWarehouse.findMany({
+      where: { userId },
+      include: { warehouse: { select: { id: true, code: true, name: true } } }
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Warehouses assigned successfully",
+      data: updated
     });
   } catch (error) {
     next(error);
