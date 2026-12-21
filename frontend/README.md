@@ -19,3 +19,15 @@ The menu follows the route permissions returned by the API. Some seeded groups u
 ## Verification
 
 Run `npm test` for type checking and `npm run smoke` for a production build and a headless browser test with mocked API responses. The test defaults to Edge on Windows. Set CHROME_BIN to a Chromium executable for other installations. No live credentials are needed.
+
+## Docker Compose
+
+Run from the repository root with Docker Desktop running. The default web address is http://localhost:3001. Set FRONTEND_PORT in the root .env to change it. The frontend uses /api/v1 through a reverse proxy to backend:4000 inside Compose. The Docker build excludes local frontend .env files.
+
+- Start the full stack with Nginx: `docker compose up -d --build`
+- Start with Vite hot reload: `docker compose -f docker-compose.yml -f compose.dev.yaml up -d --build`
+- Return to Nginx: `docker compose up -d --build frontend`
+- Check status: `docker compose ps`
+- Stop the stack while retaining data: `docker compose stop`
+
+Development mounts src and index.html read-only. Rebuild after dependency or configuration changes. Keep development mode on a trusted local network. The local npm dev workflow remains available separately.

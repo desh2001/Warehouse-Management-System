@@ -28,7 +28,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: ${NODE_ENV:-production}
-      PORT: ${BACKEND_PORT:-4000}
+      PORT: "4000"
       DATABASE_URL: postgresql://${WMS_DB_USER:-wms_user}:${WMS_DB_PASSWORD:-wms_password}@wms-db:5432/${WMS_DB_NAME:-wms_db}?schema=public
       # Existing ERP Database (Read-Only Connection)
       ERP_DB_HOST: ${ERP_DB_HOST:-host.docker.internal}
@@ -41,16 +41,16 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #   container_name: wms-frontend
-  #   restart: unless-stopped
-  #   depends_on:
-  #     - backend
-  #   ports:
-  #     - "${FRONTEND_PORT:-3000}:80"
+  frontend:
+    build:
+      context: ./frontend
+      target: production
+    container_name: wms-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-3001}:80"
 
 volumes:
   wms_pgdata:

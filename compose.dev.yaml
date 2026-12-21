@@ -1,0 +1,9 @@
+services:
+  frontend:
+    build:
+      target: development
+    environment:
+      WMS_POLL: "true"
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/index.html:/app/index.html:ro
