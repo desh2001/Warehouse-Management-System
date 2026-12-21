@@ -1,4 +1,4 @@
-﻿import {
+import {
   LayoutDashboard,
   Grid2X2,
   Package,
@@ -10,8 +10,10 @@
   ChartColumn,
   History,
   RefreshCcw,
+  Users,
   type LucideIcon,
 } from "lucide-react";
+import { UsersPage } from "../features/users/UsersPage";
 import { Dashboard, Insights } from "./analytics";
 import { Slots } from "./slots";
 import { Inventory, Receiving } from "./inventory";
@@ -30,6 +32,7 @@ const menu: [string, string, LucideIcon, string][] = [
   ["Reports", "report.read", ChartColumn, "Insights"],
   ["Audit log", "audit.read", History, "Insights"],
   ["ERP sync", "audit.erp.read", RefreshCcw, "Insights"],
+  ["Users", "user.read", Users, "Insights"],
 ];
 import {
   useState,
@@ -608,6 +611,8 @@ function Workspace({
                 )
               ) : screen === "Access" ? (
                 <p>Ask your administrator to grant access to a workspace.</p>
+              ) : screen === "Users" ? (
+                <UsersPage />
               ) : (
                 <Insights name={screen} ctx={ctx} />
               )}
